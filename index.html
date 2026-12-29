@@ -30,11 +30,51 @@
     <div class="canvas-wrapper">
       <canvas id="game-canvas" width="900" height="560"></canvas>
 
-      <div id="start-screen" class="overlay">
-        <h1>Calligraphy Anemometer</h1>
-        <p class="subtitle">G0861 — Antique Brass Wind &amp; Ink Observatory</p>
-        <p>Rotate the brass cup rotors on each tower to equalize wind-speed gauges, keep central pressure below the redline, and avoid the moving ink redline.</p>
-        <button id="start-btn" class="btn">BEGIN OBSERVATION</button>
+      <div id="start-screen" class="overlay menu-overlay">
+        <div class="parchment-card">
+          <div class="ornament">✦ ❖ ✦</div>
+          <h1>Calligraphy Anemometer</h1>
+          <p class="subtitle">G0861 — Antique Brass Wind &amp; Ink Observatory</p>
+          <div class="menu-buttons">
+            <button id="start-btn" class="btn btn-primary">PLAY</button>
+            <button id="instructions-btn" class="btn btn-secondary">INSTRUCTIONS</button>
+            <button id="exit-btn" class="btn btn-exit">EXIT</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="instructions-screen" class="overlay hidden">
+        <div class="parchment-card">
+          <div class="ornament">✦ INSTRUCTIONS ✦</div>
+          <ul class="instructions-list">
+            <li>Rotate the antique brass cup rotors on each tower to equalize wind-speed gauges.</li>
+            <li>Keep the central pressure below the crimson redline.</li>
+            <li>Avoid the moving ink redline across the parchment.</li>
+            <li>Use rhythm-based controls to stay in sync with the wind gusts.</li>
+          </ul>
+          <button id="back-to-menu-btn" class="btn btn-primary">BACK TO MENU</button>
+        </div>
+      </div>
+
+      <div id="exit-screen" class="overlay hidden">
+        <div class="parchment-card">
+          <div class="ornament">✦ FAREWELL ✦</div>
+          <p class="subtitle">Observatory Closed</p>
+          <p>Thank you for visiting the Calligraphy Anemometer Observatory.</p>
+          <button id="reopen-menu-btn" class="btn btn-secondary">RETURN TO MENU</button>
+        </div>
+      </div>
+
+      <div id="game-over-screen" class="overlay hidden">
+        <div class="parchment-card">
+          <div class="ornament">✦ OVERPRESSURE ✦</div>
+          <p class="subtitle">Central Pressure Exceeded Redline</p>
+          <p>Final Score: <strong id="final-score">0</strong></p>
+          <div class="menu-buttons">
+            <button id="restart-btn" class="btn btn-primary">PLAY AGAIN</button>
+            <button id="gameover-menu-btn" class="btn btn-secondary">MAIN MENU</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

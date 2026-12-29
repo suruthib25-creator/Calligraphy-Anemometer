@@ -5,8 +5,22 @@ const scoreEl = document.getElementById('score');
 const balanceEl = document.getElementById('balance');
 const pressureEl = document.getElementById('pressure');
 const rhythmEl = document.getElementById('rhythm');
+
 const startScreen = document.getElementById('start-screen');
+const instructionsScreen = document.getElementById('instructions-screen');
+const exitScreen = document.getElementById('exit-screen');
+const gameOverScreen = document.getElementById('game-over-screen');
+const finalScoreEl = document.getElementById('final-score');
+
 const startBtn = document.getElementById('start-btn');
+const instructionsBtn = document.getElementById('instructions-btn');
+const exitBtn = document.getElementById('exit-btn');
+const backToMenuBtn = document.getElementById('back-to-menu-btn');
+const reopenMenuBtn = document.getElementById('reopen-menu-btn');
+const restartBtn = document.getElementById('restart-btn');
+const gameoverMenuBtn = document.getElementById('gameover-menu-btn');
+
+const keys = {};
 
 const state = {
   running: false,
@@ -14,15 +28,49 @@ const state = {
   balance: 100,
   pressure: 24,
   time: 0,
+  selectedTower: 1,
+  beatPhase: 0,
+  beatBpm: 96,
+  rhythmFeedback: 'READY',
+  rhythmFeedbackTimer: 0,
+  inkLineY: 420,
+  inkLineDir: 1,
+  inkDrops: [],
 };
 
 const towers = [
-  { x: 180, y: 310, angle: 0, speed: 1.6, label: 'West Tower' },
-  { x: 450, y: 260, angle: 0.8, speed: 1.6, label: 'Central Spire' },
-  { x: 720, y: 310, angle: 1.6, speed: 1.6, label: 'East Tower' },
+  { x: 180, y: 270, angle: 0, speed: 2.0, label: 'West Tower' },
+  { x: 450, y: 230, angle: 0.8, speed: 2.0, label: 'Central Spire' },
+  { x: 720, y: 270, angle: 1.6, speed: 2.0, label: 'East Tower' },
 ];
 
 let lastTime = 0;
+
+function resetGame() {
+  state.score = 0;
+  state.balance = 100;
+  state.pressure = 24;
+  state.time = 0;
+  state.selectedTower = 1;
+  state.beatPhase = 0;
+  state.rhythmFeedback = 'ACTIVE';
+  state.rhythmFeedbackTimer = 0;
+  state.inkLineY = 430;
+  state.inkLineDir = -1;
+  state.inkDrops = [];
+
+  towers[0].speed = 1.8;
+  towers[1].speed = 2.2;
+  towers[2].speed = 1.6;
+  updateHud();
+}
+
+function updateHud() {
+  scoreEl.textContent = Math.floor(state.score);
+  balanceEl.textContent = `${Math.round(state.balance)}%`;
+  pressureEl.textContent = `${Math.round(state.pressure)}%`;
+  rhythmEl.textContent = state.rhythmFeedback;
+}
 
 function drawParchment() {
   const grad = ctx.createRadialGradient(
@@ -38,7 +86,6 @@ function drawParchment() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle calligraphy ruling lines
   ctx.strokeStyle = 'rgba(120, 88, 45, 0.14)';
   ctx.lineWidth = 1;
   for (let y = 70; y < canvas.height; y += 44) {
@@ -49,16 +96,17 @@ function drawParchment() {
   }
 }
 
-function drawBrassRotor(tower) {
-  // Tower pedestal
-  ctx.fillStyle = '#7c5a27';
-  ctx.fillRect(tower.x - 10, tower.y, 20, 170);
+function drawBrassRotor(tower, index) {
+  const isSelected = index === state.selectedTower;
 
+  // Tower pedestal
+  ctx.fillStyle = isSelected ? '#9b7433' : '#7c5a27';
+  ctx.fillRect(tower.x - 10, tower.y, 20, 145);
   ctx.strokeStyle = '#4a3312';
   ctx.lineWidth = 2;
-  ctx.strokeRect(tower.x - 10, tower.y, 20, 170);
+  ctx.strokeRect(tower.x - 10, tower.y, 20, 145);
 
-  // Brass hub
+  // Brass hub & rotating cups
   ctx.save();
   ctx.translate(tower.x, tower.y);
   ctx.rotate(tower.angle);
@@ -67,16 +115,15 @@ function drawBrassRotor(tower) {
   ctx.lineWidth = 4;
   for (let i = 0; i < 3; i++) {
     const a = (Math.PI * 2 * i) / 3;
-    const cx = Math.cos(a) * 44;
-    const cy = Math.sin(a) * 44;
+    const cx = Math.cos(a) * 42;
+    const cy = Math.sin(a) * 42;
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(cx, cy);
     ctx.stroke();
 
-    // Anemometer cup
-    ctx.fillStyle = '#c89e4c';
+    ctx.fillStyle = isSelected ? '#dfb45b' : '#c89e4c';
     ctx.beginPath();
     ctx.arc(cx, cy, 10, 0, Math.PI * 2);
     ctx.fill();
@@ -91,32 +138,187 @@ function drawBrassRotor(tower) {
   ctx.fill();
   ctx.restore();
 
-  // Tower label
-  ctx.fillStyle = '#3e2b18';
-  ctx.font = 'italic 16px Georgia, serif';
+  // Wind-speed gauge bar under tower
+  const gaugeW = 90;
+  const gaugeH = 10;
+  const gx = tower.x - gaugeW / 2;
+  const gy = tower.y + 158;
+  ctx.fillStyle = '#e8d5ae';
+  ctx.fillRect(gx, gy, gaugeW, gaugeH);
+  ctx.strokeStyle = '#6b4f24';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(gx, gy, gaugeW, gaugeH);
+
+  const fillRatio = Math.max(0, Math.min(1, tower.speed / 4.5));
+  ctx.fillStyle = isSelected ? '#2b6cb0' : '#8c6b32';
+  ctx.fillRect(gx + 1, gy + 1, (gaugeW - 2) * fillRatio, gaugeH - 2);
+
+  // Label
+  ctx.fillStyle = isSelected ? '#1a202c' : '#3e2b18';
+  ctx.font = `${isSelected ? 'bold ' : ''}italic 15px Georgia, serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(tower.label, tower.x, tower.y + 195);
+  ctx.fillText(`[${index + 1}] ${tower.label}`, tower.x, tower.y + 190);
+}
+
+function drawCentralPressureGauge() {
+  const x = canvas.width / 2;
+  const y = 96;
+  const w = 300;
+  const h = 16;
+
+  ctx.fillStyle = '#efe0be';
+  ctx.fillRect(x - w / 2, y, w, h);
+  ctx.strokeStyle = '#6b4f24';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - w / 2, y, w, h);
+
+  const ratio = Math.max(0, Math.min(1, state.pressure / 100));
+  ctx.fillStyle = state.pressure >= 80 ? '#b91c1c' : '#9b7433';
+  ctx.fillRect(x - w / 2 + 2, y + 2, (w - 4) * ratio, h - 4);
+
+  // Redline marker at 80%
+  const redX = x - w / 2 + w * 0.8;
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(redX, y - 5);
+  ctx.lineTo(redX, y + h + 5);
+  ctx.stroke();
+
+  ctx.fillStyle = '#4a3312';
+  ctx.font = 'italic 13px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Central Pressure (Keep Below Redline)', x, y - 10);
+}
+
+function drawMovingInkRedline() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(185, 28, 28, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 40; x <= canvas.width - 40; x += 20) {
+    const wave = Math.sin(x * 0.02 + state.time * 4) * 5;
+    if (x === 40) ctx.moveTo(x, state.inkLineY + wave);
+    else ctx.lineTo(x, state.inkLineY + wave);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRhythmPulse() {
+  const x = canvas.width / 2;
+  const y = 515;
+  const pulse = Math.sin(state.beatPhase * Math.PI * 2) * 0.5 + 0.5;
+
+  ctx.strokeStyle = '#8c6b32';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = `rgba(155, 116, 51, ${0.25 + pulse * 0.55})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 8 + pulse * 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#4a3312';
+  ctx.font = 'italic 12px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SPACE: Rhythm Beat  |  1-3: Select Tower  |  W/S or Up/Down: Rotor Speed', x, y + 34);
 }
 
 function drawScene() {
   drawParchment();
 
-  // Title watermark
-  ctx.fillStyle = 'rgba(62, 43, 24, 0.22)';
-  ctx.font = 'italic 22px Georgia, serif';
+  ctx.fillStyle = 'rgba(62, 43, 24, 0.24)';
+  ctx.font = 'italic 20px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('G0861 — Calligraphy Anemometer', canvas.width / 2, 44);
+  ctx.fillText('G0861 — Calligraphy Anemometer', canvas.width / 2, 36);
 
-  for (const tower of towers) {
-    drawBrassRotor(tower);
+  drawCentralPressureGauge();
+
+  towers.forEach((tower, idx) => drawBrassRotor(tower, idx));
+  drawMovingInkRedline();
+  drawRhythmPulse();
+}
+
+function triggerRhythmBeat() {
+  if (!state.running) return;
+  const distFromBeat = Math.min(state.beatPhase, 1 - state.beatPhase);
+  if (distFromBeat < 0.16) {
+    state.rhythmFeedback = 'PERFECT';
+    state.score += 25;
+    state.pressure = Math.max(0, state.pressure - 6);
+  } else if (distFromBeat < 0.28) {
+    state.rhythmFeedback = 'GOOD';
+    state.score += 10;
+    state.pressure = Math.max(0, state.pressure - 2);
+  } else {
+    state.rhythmFeedback = 'OFF-BEAT';
+    state.pressure = Math.min(100, state.pressure + 4);
   }
+  state.rhythmFeedbackTimer = 0.6;
+  updateHud();
 }
 
 function update(dt) {
   state.time += dt;
+  state.beatPhase = (state.beatPhase + (state.beatBpm / 60) * dt) % 1;
+
+  if (state.rhythmFeedbackTimer > 0) {
+    state.rhythmFeedbackTimer -= dt;
+    if (state.rhythmFeedbackTimer <= 0) {
+      state.rhythmFeedback = 'ACTIVE';
+    }
+  }
+
+  // Adjust selected tower speed
+  const activeTower = towers[state.selectedTower];
+  if (keys.ArrowUp || keys.KeyW) {
+    activeTower.speed = Math.min(4.5, activeTower.speed + 1.8 * dt);
+  }
+  if (keys.ArrowDown || keys.KeyS) {
+    activeTower.speed = Math.max(0.5, activeTower.speed - 1.8 * dt);
+  }
+
+  // Natural wind drift
+  towers[0].speed = Math.max(0.5, Math.min(4.5, towers[0].speed + Math.sin(state.time * 0.7) * 0.25 * dt));
+  towers[2].speed = Math.max(0.5, Math.min(4.5, towers[2].speed + Math.cos(state.time * 0.6) * 0.25 * dt));
+
   for (const tower of towers) {
     tower.angle += tower.speed * dt;
   }
+
+  // Equalize balance calculation
+  const speeds = towers.map((t) => t.speed);
+  const spread = Math.max(...speeds) - Math.min(...speeds);
+  state.balance = Math.max(0, Math.min(100, 100 - spread * 32));
+
+  // Moving ink redline
+  state.inkLineY += state.inkLineDir * 55 * dt;
+  if (state.inkLineY < 250) {
+    state.inkLineY = 250;
+    state.inkLineDir = 1;
+  } else if (state.inkLineY > 460) {
+    state.inkLineY = 460;
+    state.inkLineDir = -1;
+  }
+
+  // Pressure dynamics
+  const imbalancePenalty = (100 - state.balance) * 0.09;
+  const inkProximity = Math.abs(state.inkLineY - activeTower.y) < 35 ? 5.5 : 0;
+  const relief = state.balance > 82 ? -2.2 : 0;
+  state.pressure = Math.max(0, Math.min(100, state.pressure + (imbalancePenalty + inkProximity + relief) * dt));
+
+  state.score += (state.balance / 25) * dt;
+
+  if (state.pressure >= 100) {
+    state.running = false;
+    finalScoreEl.textContent = Math.floor(state.score);
+    gameOverScreen.classList.remove('hidden');
+  }
+
+  updateHud();
 }
 
 function loop(timestamp) {
@@ -130,15 +332,81 @@ function loop(timestamp) {
   requestAnimationFrame(loop);
 }
 
-startBtn.addEventListener('click', () => {
-  state.running = true;
-  startScreen.classList.add('hidden');
-  rhythmEl.textContent = 'ACTIVE';
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Digit1') state.selectedTower = 0;
+  if (e.code === 'Digit2') state.selectedTower = 1;
+  if (e.code === 'Digit3') state.selectedTower = 2;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    triggerRhythmBeat();
+  }
 });
 
-scoreEl.textContent = state.score;
-balanceEl.textContent = `${state.balance}%`;
-pressureEl.textContent = `${state.pressure}%`;
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
 
+canvas.addEventListener('click', (e) => {
+  if (!state.running) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+  let nearest = 0;
+  let minDist = Infinity;
+  towers.forEach((t, idx) => {
+    const d = Math.abs(x - t.x);
+    if (d < minDist) {
+      minDist = d;
+      nearest = idx;
+    }
+  });
+  state.selectedTower = nearest;
+});
+
+startBtn.addEventListener('click', () => {
+  resetGame();
+  state.running = true;
+  startScreen.classList.add('hidden');
+  instructionsScreen.classList.add('hidden');
+  exitScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+});
+
+instructionsBtn.addEventListener('click', () => {
+  startScreen.classList.add('hidden');
+  instructionsScreen.classList.remove('hidden');
+});
+
+backToMenuBtn.addEventListener('click', () => {
+  instructionsScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+});
+
+exitBtn.addEventListener('click', () => {
+  state.running = false;
+  startScreen.classList.add('hidden');
+  exitScreen.classList.remove('hidden');
+  rhythmEl.textContent = 'CLOSED';
+});
+
+reopenMenuBtn.addEventListener('click', () => {
+  exitScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  rhythmEl.textContent = 'READY';
+});
+
+restartBtn.addEventListener('click', () => {
+  resetGame();
+  state.running = true;
+  gameOverScreen.classList.add('hidden');
+});
+
+gameoverMenuBtn.addEventListener('click', () => {
+  gameOverScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  rhythmEl.textContent = 'READY';
+});
+
+updateHud();
 lastTime = performance.now();
 requestAnimationFrame(loop);
