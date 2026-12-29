@@ -16,6 +16,7 @@ const finalScoreEl = document.getElementById('final-score');
 const winScoreEl = document.getElementById('win-score');
 
 const startBtn = document.getElementById('start-btn');
+const hardBtn = document.getElementById('hard-btn');
 const tutorialBtn = document.getElementById('tutorial-btn');
 const instructionsBtn = document.getElementById('instructions-btn');
 const exitBtn = document.getElementById('exit-btn');
@@ -51,6 +52,7 @@ const state = {
   equilibriumTimer: 0,
   timeLeft: 60,
   tutorialMode: false,
+  levelMode: 'standard',
 };
 
 const allTowers = [
@@ -65,19 +67,22 @@ let towers = [...allTowers];
 
 let lastTime = 0;
 
-function resetGame(isTutorial = state.tutorialMode) {
+function resetGame(mode = state.levelMode) {
+  state.levelMode = mode;
+  const isTutorial = mode === 'tutorial';
+  const isHard = mode === 'hard';
   state.tutorialMode = isTutorial;
-  towers = isTutorial ? [allTowers[0], allTowers[2], allTowers[4]] : [...allTowers];
+  towers = isTutorial || isHard ? [allTowers[0], allTowers[2], allTowers[4]] : [...allTowers];
 
   state.score = 0;
   state.balance = 100;
   state.pressure = 24;
   state.time = 0;
-  state.selectedTower = isTutorial ? 1 : 2;
+  state.selectedTower = isTutorial || isHard ? 1 : 2;
   state.beatPhase = 0;
-  state.beatBpm = isTutorial ? 64 : 96;
+  state.beatBpm = isTutorial ? 64 : isHard ? 128 : 96;
   state.rhythmStreak = 0;
-  state.rhythmFeedback = isTutorial ? 'TUTORIAL' : 'ACTIVE';
+  state.rhythmFeedback = isTutorial ? 'TUTORIAL' : isHard ? 'LEVEL 2' : 'ACTIVE';
   state.rhythmFeedbackTimer = 0;
   state.inkLineY = 430;
   state.inkLineDir = -1;
@@ -488,7 +493,8 @@ function update(dt) {
   state.balance = Math.max(0, Math.min(100, 100 - spread * 32));
 
   // Moving ink redline
-  state.inkLineY += state.inkLineDir * 55 * dt;
+  const inkLineSpeed = state.levelMode === 'hard' ? 95 : 55;
+  state.inkLineY += state.inkLineDir * inkLineSpeed * dt;
   if (state.inkLineY < 250) {
     state.inkLineY = 250;
     state.inkLineDir = 1;
@@ -504,8 +510,13 @@ function update(dt) {
   // Periodic animated ink spills on the scrolling parchment route (disabled in tutorial)
   let inkBlocked = false;
   if (!state.tutorialMode) {
+    const isHard = state.levelMode === 'hard';
+    const spawnInterval = isHard ? 2.6 : 4.2;
+    const maxSpills = isHard ? 6 : 4;
+    const spillSpeed = isHard ? 48 : 28;
+
     state.inkSpillTimer += dt;
-    if (state.inkSpillTimer >= 4.2 && state.inkSpills.length < 4) {
+    if (state.inkSpillTimer >= spawnInterval && state.inkSpills.length < maxSpills) {
       state.inkSpillTimer = 0;
       state.inkSpills.push({
         x: canvas.width + 40,
@@ -519,7 +530,7 @@ function update(dt) {
 
     for (let i = state.inkSpills.length - 1; i >= 0; i--) {
       const spill = state.inkSpills[i];
-      spill.x -= 28 * dt;
+      spill.x -= spillSpeed * dt;
       if (spill.hitCooldown > 0) spill.hitCooldown -= dt;
 
       if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 42) {
@@ -654,7 +665,17 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 startBtn.addEventListener('click', () => {
-  resetGame(false);
+  resetGame('standard');
+  state.running = true;
+  startScreen.classList.add('hidden');
+  instructionsScreen.classList.add('hidden');
+  exitScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  winScreen.classList.add('hidden');
+});
+
+hardBtn.addEventListener('click', () => {
+  resetGame('hard');
   state.running = true;
   startScreen.classList.add('hidden');
   instructionsScreen.classList.add('hidden');
@@ -664,7 +685,7 @@ startBtn.addEventListener('click', () => {
 });
 
 tutorialBtn.addEventListener('click', () => {
-  resetGame(true);
+  resetGame('tutorial');
   state.running = true;
   startScreen.classList.add('hidden');
   instructionsScreen.classList.add('hidden');
