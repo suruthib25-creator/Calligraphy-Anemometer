@@ -31,6 +31,69 @@ const keys = {};
 let isDraggingRotor = false;
 let lastPointerY = 0;
 
+const AudioEngine = {
+  ctx: null,
+  lastBeatIndex: -1,
+  musicTimer: 0,
+  noteIndex: 0,
+  init() {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) this.ctx = new Ctx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  },
+  playTone(freq, duration, type = 'sine', gainVal = 0.08) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  playBeat() {
+    this.playTone(520, 0.06, 'triangle', 0.05);
+  },
+  playRhythmHit(quality) {
+    if (quality === 'perfect') this.playTone(880, 0.16, 'sine', 0.09);
+    else if (quality === 'good') this.playTone(660, 0.12, 'sine', 0.07);
+    else this.playTone(180, 0.14, 'sawtooth', 0.06);
+  },
+  playRotor() {
+    this.playTone(260, 0.04, 'triangle', 0.025);
+  },
+  playInkSplash() {
+    this.playTone(130, 0.22, 'sawtooth', 0.08);
+  },
+  playVictory() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 0.28, 'triangle', 0.09), i * 110);
+    });
+  },
+  playFailure() {
+    [330, 261.63, 196].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 0.3, 'sawtooth', 0.07), i * 130);
+    });
+  },
+  updateMusic(dt) {
+    this.musicTimer += dt;
+    if (this.musicTimer >= 0.75) {
+      this.musicTimer = 0;
+      const scale = [220, 261.63, 293.66, 329.63, 392.0, 440];
+      const freq = scale[this.noteIndex % scale.length];
+      this.noteIndex += 1;
+      this.playTone(freq, 0.55, 'sine', 0.022);
+    }
+  },
+};
+
 const state = {
   running: false,
   score: 0,
@@ -462,6 +525,7 @@ function triggerRhythmBeat(fromRotation = false) {
     state.rhythmFeedback = `PERFECT +${bonus}`;
     state.score += bonus;
     state.pressure = Math.max(0, state.pressure - 6);
+    AudioEngine.playRhythmHit('perfect');
     if (state.inkSpills.length > 0) {
       state.inkSpills.shift();
     }
@@ -470,10 +534,12 @@ function triggerRhythmBeat(fromRotation = false) {
     state.rhythmFeedback = 'GOOD +10';
     state.score += 10;
     state.pressure = Math.max(0, state.pressure - 2);
+    AudioEngine.playRhythmHit('good');
   } else if (!fromRotation) {
     state.rhythmStreak = 0;
     state.rhythmFeedback = 'OFF-BEAT';
     state.pressure = Math.min(100, state.pressure + 4);
+    AudioEngine.playRhythmHit('miss');
   }
   state.rhythmFeedbackTimer = 0.65;
   updateMenuLocks();
@@ -483,7 +549,12 @@ updateHud();
 function update(dt) {
   state.time += dt;
   state.scrollX += 28 * dt;
+  const prevPhase = state.beatPhase;
   state.beatPhase = (state.beatPhase + (state.beatBpm / 60) * dt) % 1;
+  if (state.beatPhase < prevPhase) {
+    AudioEngine.playBeat();
+  }
+  AudioEngine.updateMusic(dt);
 
   if (state.rhythmFeedbackTimer > 0) {
     state.rhythmFeedbackTimer -= dt;
@@ -496,9 +567,11 @@ function update(dt) {
   const activeTower = towers[state.selectedTower];
   if (keys.ArrowUp || keys.KeyW) {
     activeTower.pitch = Math.min(90, activeTower.pitch + 38 * dt);
+    AudioEngine.playRotor();
   }
   if (keys.ArrowDown || keys.KeyS) {
     activeTower.pitch = Math.max(0, activeTower.pitch - 38 * dt);
+    AudioEngine.playRotor();
   }
 
   // Natural wind drift on outer towers (disabled in tutorial)
@@ -572,6 +645,7 @@ function update(dt) {
           state.rhythmFeedback = 'INK HIT!';
           state.rhythmFeedbackTimer = 0.75;
           state.hitFlashTimer = 0.35;
+          AudioEngine.playInkSplash();
         }
       }
       if (spill.x < -60) {
@@ -604,12 +678,14 @@ function update(dt) {
 
   if (state.pressure >= 100) {
     state.running = false;
+    AudioEngine.playFailure();
     finalScoreEl.textContent = Math.floor(state.score);
     gameOverScreen.classList.remove('hidden');
   } else {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     if (state.timeLeft <= 0) {
       state.running = false;
+      AudioEngine.playVictory();
       const reward = state.levelMode === 'hard' ? 300 : state.levelMode === 'standard' ? 150 : 75;
       state.score += reward;
       if (!progress.completedLevels.includes(state.levelMode)) {
@@ -705,6 +781,7 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 startBtn.addEventListener('click', () => {
+  AudioEngine.init();
   resetGame('standard');
   state.running = true;
   startScreen.classList.add('hidden');
@@ -715,6 +792,7 @@ startBtn.addEventListener('click', () => {
 });
 
 hardBtn.addEventListener('click', () => {
+  AudioEngine.init();
   resetGame('hard');
   state.running = true;
   startScreen.classList.add('hidden');
@@ -725,6 +803,7 @@ hardBtn.addEventListener('click', () => {
 });
 
 tutorialBtn.addEventListener('click', () => {
+  AudioEngine.init();
   resetGame('tutorial');
   state.running = true;
   startScreen.classList.add('hidden');
