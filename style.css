@@ -80,10 +80,14 @@ canvas {
   gap: 14px;
   text-align: center;
   padding: 28px;
+  opacity: 1;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
 }
 
 .overlay.hidden {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .overlay h1 {
@@ -131,6 +135,13 @@ canvas {
 
 .btn:active {
   transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+  transform: none;
 }
 
 .parchment-card {
