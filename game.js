@@ -21,6 +21,8 @@ const restartBtn = document.getElementById('restart-btn');
 const gameoverMenuBtn = document.getElementById('gameover-menu-btn');
 
 const keys = {};
+let isDraggingRotor = false;
+let lastPointerY = 0;
 
 const state = {
   running: false,
@@ -395,6 +397,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit3') state.selectedTower = 2;
   if (e.code === 'Digit4') state.selectedTower = 3;
   if (e.code === 'Digit5') state.selectedTower = 4;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    state.selectedTower = (state.selectedTower - 1 + towers.length) % towers.length;
+  }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+    state.selectedTower = (state.selectedTower + 1) % towers.length;
+  }
   if (e.code === 'Space') {
     e.preventDefault();
     triggerRhythmBeat();
@@ -405,7 +413,7 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-canvas.addEventListener('click', (e) => {
+canvas.addEventListener('pointerdown', (e) => {
   if (!state.running) return;
   const rect = canvas.getBoundingClientRect();
   const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
@@ -419,7 +427,28 @@ canvas.addEventListener('click', (e) => {
     }
   });
   state.selectedTower = nearest;
+  isDraggingRotor = true;
+  lastPointerY = e.clientY;
 });
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.running || !isDraggingRotor) return;
+  const dy = lastPointerY - e.clientY;
+  lastPointerY = e.clientY;
+  const activeTower = towers[state.selectedTower];
+  activeTower.speed = Math.max(0.5, Math.min(4.5, activeTower.speed + dy * 0.015));
+});
+
+window.addEventListener('pointerup', () => {
+  isDraggingRotor = false;
+});
+
+canvas.addEventListener('wheel', (e) => {
+  if (!state.running) return;
+  e.preventDefault();
+  const activeTower = towers[state.selectedTower];
+  activeTower.speed = Math.max(0.5, Math.min(4.5, activeTower.speed - Math.sign(e.deltaY) * 0.2));
+}, { passive: false });
 
 startBtn.addEventListener('click', () => {
   resetGame();
