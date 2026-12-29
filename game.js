@@ -195,9 +195,13 @@ function drawBrassRotor(tower, index) {
   ctx.textAlign = 'center';
   ctx.fillText(`${angleDeg}°`, tower.x, tower.y - 58);
 
-  // Wind-speed gauge bar under tower
-  const gaugeW = 90;
-  const gaugeH = 10;
+  // Individual wind-speed gauge bar under tower
+  const avgSpeed = towers.reduce((sum, t) => sum + t.speed, 0) / towers.length;
+  const diffFromAvg = Math.abs(tower.speed - avgSpeed);
+  const knots = Math.round(tower.speed * 12);
+
+  const gaugeW = 94;
+  const gaugeH = 11;
   const gx = tower.x - gaugeW / 2;
   const gy = tower.y + 158;
   ctx.fillStyle = '#e8d5ae';
@@ -207,12 +211,27 @@ function drawBrassRotor(tower, index) {
   ctx.strokeRect(gx, gy, gaugeW, gaugeH);
 
   const fillRatio = Math.max(0, Math.min(1, tower.speed / 4.5));
-  ctx.fillStyle = isSelected ? '#2b6cb0' : '#8c6b32';
+  ctx.fillStyle = diffFromAvg > 0.6 ? '#b91c1c' : isSelected ? '#2b6cb0' : '#8c6b32';
   ctx.fillRect(gx + 1, gy + 1, (gaugeW - 2) * fillRatio, gaugeH - 2);
+
+  // Target average marker on gauge
+  const avgX = gx + 1 + (gaugeW - 2) * Math.max(0, Math.min(1, avgSpeed / 4.5));
+  ctx.strokeStyle = '#2b1e12';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(avgX, gy - 2);
+  ctx.lineTo(avgX, gy + gaugeH + 2);
+  ctx.stroke();
+
+  // Dynamic wind-speed readout
+  ctx.fillStyle = diffFromAvg > 0.6 ? '#991b1b' : '#3e2b18';
+  ctx.font = 'bold 11px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${knots} kn`, tower.x, gy - 4);
 
   // Label
   ctx.fillStyle = isSelected ? '#1a202c' : '#3e2b18';
-  ctx.font = `${isSelected ? 'bold ' : ''}italic 15px Georgia, serif`;
+  ctx.font = `${isSelected ? 'bold ' : ''}italic 14px Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.fillText(`[${index + 1}] ${tower.label}`, tower.x, tower.y + 190);
 }
