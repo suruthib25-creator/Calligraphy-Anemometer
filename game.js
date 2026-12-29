@@ -16,6 +16,7 @@ const finalScoreEl = document.getElementById('final-score');
 const winScoreEl = document.getElementById('win-score');
 
 const startBtn = document.getElementById('start-btn');
+const tutorialBtn = document.getElementById('tutorial-btn');
 const instructionsBtn = document.getElementById('instructions-btn');
 const exitBtn = document.getElementById('exit-btn');
 const backToMenuBtn = document.getElementById('back-to-menu-btn');
@@ -49,9 +50,10 @@ const state = {
   hitFlashTimer: 0,
   equilibriumTimer: 0,
   timeLeft: 60,
+  tutorialMode: false,
 };
 
-const towers = [
+const allTowers = [
   { x: 110, y: 280, angle: 0.0, pitch: 40, speed: 1.8, label: 'West Spire' },
   { x: 280, y: 250, angle: 0.6, pitch: 45, speed: 2.0, label: 'Gale Belfry' },
   { x: 450, y: 225, angle: 1.2, pitch: 52, speed: 2.2, label: 'Central Spire' },
@@ -59,17 +61,23 @@ const towers = [
   { x: 790, y: 280, angle: 2.4, pitch: 38, speed: 1.7, label: 'East Observatory' },
 ];
 
+let towers = [...allTowers];
+
 let lastTime = 0;
 
-function resetGame() {
+function resetGame(isTutorial = state.tutorialMode) {
+  state.tutorialMode = isTutorial;
+  towers = isTutorial ? [allTowers[0], allTowers[2], allTowers[4]] : [...allTowers];
+
   state.score = 0;
   state.balance = 100;
   state.pressure = 24;
   state.time = 0;
-  state.selectedTower = 2;
+  state.selectedTower = isTutorial ? 1 : 2;
   state.beatPhase = 0;
+  state.beatBpm = isTutorial ? 64 : 96;
   state.rhythmStreak = 0;
-  state.rhythmFeedback = 'ACTIVE';
+  state.rhythmFeedback = isTutorial ? 'TUTORIAL' : 'ACTIVE';
   state.rhythmFeedbackTimer = 0;
   state.inkLineY = 430;
   state.inkLineDir = -1;
@@ -77,13 +85,13 @@ function resetGame() {
   state.inkSpillTimer = 0;
   state.hitFlashTimer = 0;
   state.equilibriumTimer = 0;
-  state.timeLeft = 60;
+  state.timeLeft = isTutorial ? 45 : 60;
 
-  towers[0].pitch = 38;
-  towers[1].pitch = 45;
-  towers[2].pitch = 54;
-  towers[3].pitch = 42;
-  towers[4].pitch = 34;
+  allTowers[0].pitch = 38;
+  allTowers[1].pitch = 45;
+  allTowers[2].pitch = 54;
+  allTowers[3].pitch = 42;
+  allTowers[4].pitch = 34;
   towers.forEach((t) => {
     t.speed = 0.6 + (t.pitch / 90) * 3.9;
   });
@@ -403,9 +411,13 @@ function drawScene() {
 
   drawCentralPressureGauge();
 
-  drawInkSpills();
+  if (!state.tutorialMode) {
+    drawInkSpills();
+  }
   towers.forEach((tower, idx) => drawBrassRotor(tower, idx));
-  drawMovingInkRedline();
+  if (!state.tutorialMode) {
+    drawMovingInkRedline();
+  }
   drawRhythmPulse();
 }
 
@@ -456,9 +468,14 @@ function update(dt) {
     activeTower.pitch = Math.max(0, activeTower.pitch - 38 * dt);
   }
 
-  // Natural wind drift on outer towers
-  towers[0].pitch = Math.max(0, Math.min(90, towers[0].pitch + Math.sin(state.time * 0.7) * 5 * dt));
-  towers[4].pitch = Math.max(0, Math.min(90, towers[4].pitch + Math.cos(state.time * 0.6) * 5 * dt));
+  // Natural wind drift on outer towers (disabled in tutorial)
+  if (!state.tutorialMode) {
+    towers[0].pitch = Math.max(0, Math.min(90, towers[0].pitch + Math.sin(state.time * 0.7) * 5 * dt));
+    towers[towers.length - 1].pitch = Math.max(
+      0,
+      Math.min(90, towers[towers.length - 1].pitch + Math.cos(state.time * 0.6) * 5 * dt)
+    );
+  }
 
   for (const tower of towers) {
     tower.speed = 0.6 + (tower.pitch / 90) * 3.9;
@@ -484,50 +501,52 @@ function update(dt) {
     state.hitFlashTimer -= dt;
   }
 
-  // Periodic animated ink spills on the scrolling parchment route
-  state.inkSpillTimer += dt;
-  if (state.inkSpillTimer >= 4.2 && state.inkSpills.length < 4) {
-    state.inkSpillTimer = 0;
-    state.inkSpills.push({
-      x: canvas.width + 40,
-      y: 230 + Math.random() * 140,
-      radius: 22 + Math.random() * 14,
-      seed: Math.random() * 6.28,
-      hitCooldown: 0,
-      wasHit: false,
-    });
-  }
-
+  // Periodic animated ink spills on the scrolling parchment route (disabled in tutorial)
   let inkBlocked = false;
-  for (let i = state.inkSpills.length - 1; i >= 0; i--) {
-    const spill = state.inkSpills[i];
-    spill.x -= 28 * dt;
-    if (spill.hitCooldown > 0) spill.hitCooldown -= dt;
-
-    if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 42) {
-      inkBlocked = true;
-      spill.wasHit = true;
-      if (spill.hitCooldown <= 0) {
-        spill.hitCooldown = 1.4;
-        state.rhythmStreak = 0;
-        state.score = Math.max(0, state.score - 15);
-        state.pressure = Math.min(100, state.pressure + 10);
-        state.rhythmFeedback = 'INK HIT!';
-        state.rhythmFeedbackTimer = 0.75;
-        state.hitFlashTimer = 0.35;
-      }
+  if (!state.tutorialMode) {
+    state.inkSpillTimer += dt;
+    if (state.inkSpillTimer >= 4.2 && state.inkSpills.length < 4) {
+      state.inkSpillTimer = 0;
+      state.inkSpills.push({
+        x: canvas.width + 40,
+        y: 230 + Math.random() * 140,
+        radius: 22 + Math.random() * 14,
+        seed: Math.random() * 6.28,
+        hitCooldown: 0,
+        wasHit: false,
+      });
     }
-    if (spill.x < -60) {
-      if (!spill.wasHit) {
-        state.score += 20;
+
+    for (let i = state.inkSpills.length - 1; i >= 0; i--) {
+      const spill = state.inkSpills[i];
+      spill.x -= 28 * dt;
+      if (spill.hitCooldown > 0) spill.hitCooldown -= dt;
+
+      if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 42) {
+        inkBlocked = true;
+        spill.wasHit = true;
+        if (spill.hitCooldown <= 0) {
+          spill.hitCooldown = 1.4;
+          state.rhythmStreak = 0;
+          state.score = Math.max(0, state.score - 15);
+          state.pressure = Math.min(100, state.pressure + 10);
+          state.rhythmFeedback = 'INK HIT!';
+          state.rhythmFeedbackTimer = 0.75;
+          state.hitFlashTimer = 0.35;
+        }
       }
-      state.inkSpills.splice(i, 1);
+      if (spill.x < -60) {
+        if (!spill.wasHit) {
+          state.score += 20;
+        }
+        state.inkSpills.splice(i, 1);
+      }
     }
   }
 
   // Pressure dynamics
   const imbalancePenalty = (100 - state.balance) * 0.09;
-  const inkProximity = Math.abs(state.inkLineY - activeTower.y) < 35 ? 5.5 : 0;
+  const inkProximity = !state.tutorialMode && Math.abs(state.inkLineY - activeTower.y) < 35 ? 5.5 : 0;
   const spillPenalty = inkBlocked ? 6.0 : 0;
   const relief = state.balance > 82 ? -2.2 : 0;
   state.pressure = Math.max(0, Math.min(100, state.pressure + (imbalancePenalty + inkProximity + spillPenalty + relief) * dt));
@@ -635,7 +654,17 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 startBtn.addEventListener('click', () => {
-  resetGame();
+  resetGame(false);
+  state.running = true;
+  startScreen.classList.add('hidden');
+  instructionsScreen.classList.add('hidden');
+  exitScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  winScreen.classList.add('hidden');
+});
+
+tutorialBtn.addEventListener('click', () => {
+  resetGame(true);
   state.running = true;
   startScreen.classList.add('hidden');
   instructionsScreen.classList.add('hidden');
