@@ -39,6 +39,8 @@ const state = {
   rhythmFeedbackTimer: 0,
   inkLineY: 420,
   inkLineDir: 1,
+  inkSpills: [],
+  inkSpillTimer: 0,
 };
 
 const towers = [
@@ -63,6 +65,8 @@ function resetGame() {
   state.rhythmFeedbackTimer = 0;
   state.inkLineY = 430;
   state.inkLineDir = -1;
+  state.inkSpills = [];
+  state.inkSpillTimer = 0;
 
   towers[0].pitch = 38;
   towers[1].pitch = 45;
@@ -350,6 +354,25 @@ function drawRhythmPulse() {
   ctx.fillText('SPACE or Rotate on Beat  |  1-5 / Arrows / Mouse: Control Rotors', x, y + 36);
 }
 
+function drawInkSpills() {
+  for (const spill of state.inkSpills) {
+    const pulse = 1 + Math.sin(state.time * 4 + spill.seed) * 0.08;
+    const r = spill.radius * pulse;
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 22, 18, 0.82)';
+    ctx.beginPath();
+    ctx.arc(spill.x, spill.y, r, 0, Math.PI * 2);
+    ctx.arc(spill.x + r * 0.45, spill.y - r * 0.25, r * 0.55, 0, Math.PI * 2);
+    ctx.arc(spill.x - r * 0.4, spill.y + r * 0.3, r * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(185, 28, 28, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawScene() {
   drawParchment();
 
@@ -360,6 +383,7 @@ function drawScene() {
 
   drawCentralPressureGauge();
 
+  drawInkSpills();
   towers.forEach((tower, idx) => drawBrassRotor(tower, idx));
   drawMovingInkRedline();
   drawRhythmPulse();
@@ -374,6 +398,9 @@ function triggerRhythmBeat(fromRotation = false) {
     state.rhythmFeedback = `PERFECT +${bonus}`;
     state.score += bonus;
     state.pressure = Math.max(0, state.pressure - 6);
+    if (state.inkSpills.length > 0) {
+      state.inkSpills.shift();
+    }
   } else if (distFromBeat < 0.28) {
     state.rhythmStreak += 1;
     state.rhythmFeedback = 'GOOD +10';
@@ -433,11 +460,36 @@ function update(dt) {
     state.inkLineDir = -1;
   }
 
+  // Periodic animated ink spills on the scrolling parchment route
+  state.inkSpillTimer += dt;
+  if (state.inkSpillTimer >= 4.2 && state.inkSpills.length < 4) {
+    state.inkSpillTimer = 0;
+    state.inkSpills.push({
+      x: canvas.width + 40,
+      y: 230 + Math.random() * 140,
+      radius: 22 + Math.random() * 14,
+      seed: Math.random() * 6.28,
+    });
+  }
+
+  let inkBlocked = false;
+  for (let i = state.inkSpills.length - 1; i >= 0; i--) {
+    const spill = state.inkSpills[i];
+    spill.x -= 28 * dt;
+    if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 38) {
+      inkBlocked = true;
+    }
+    if (spill.x < -60) {
+      state.inkSpills.splice(i, 1);
+    }
+  }
+
   // Pressure dynamics
   const imbalancePenalty = (100 - state.balance) * 0.09;
   const inkProximity = Math.abs(state.inkLineY - activeTower.y) < 35 ? 5.5 : 0;
+  const spillPenalty = inkBlocked ? 6.0 : 0;
   const relief = state.balance > 82 ? -2.2 : 0;
-  state.pressure = Math.max(0, Math.min(100, state.pressure + (imbalancePenalty + inkProximity + relief) * dt));
+  state.pressure = Math.max(0, Math.min(100, state.pressure + (imbalancePenalty + inkProximity + spillPenalty + relief) * dt));
 
   state.score += (state.balance / 25) * dt;
 
