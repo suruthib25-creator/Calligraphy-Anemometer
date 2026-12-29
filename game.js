@@ -34,6 +34,7 @@ const state = {
   selectedTower: 2,
   beatPhase: 0,
   beatBpm: 96,
+  rhythmStreak: 0,
   rhythmFeedback: 'READY',
   rhythmFeedbackTimer: 0,
   inkLineY: 420,
@@ -57,6 +58,7 @@ function resetGame() {
   state.time = 0;
   state.selectedTower = 2;
   state.beatPhase = 0;
+  state.rhythmStreak = 0;
   state.rhythmFeedback = 'ACTIVE';
   state.rhythmFeedbackTimer = 0;
   state.inkLineY = 430;
@@ -308,24 +310,44 @@ function drawMovingInkRedline() {
 
 function drawRhythmPulse() {
   const x = canvas.width / 2;
-  const y = 515;
-  const pulse = Math.sin(state.beatPhase * Math.PI * 2) * 0.5 + 0.5;
+  const y = 512;
+  const distFromBeat = Math.min(state.beatPhase, 1 - state.beatPhase);
+  const inSweetSpot = distFromBeat < 0.16;
 
-  ctx.strokeStyle = '#8c6b32';
-  ctx.lineWidth = 2;
+  // Outer shrinking approach ring
+  const approachRadius = 18 + (1 - state.beatPhase) * 24;
+  ctx.strokeStyle = 'rgba(140, 107, 50, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, approachRadius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Sweet-spot target ring
+  ctx.strokeStyle = inSweetSpot ? '#2f855a' : '#8c6b32';
+  ctx.lineWidth = inSweetSpot ? 3 : 2;
   ctx.beginPath();
   ctx.arc(x, y, 22, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = `rgba(155, 116, 51, ${0.25 + pulse * 0.55})`;
+  // Inner beat core
+  const pulse = Math.sin(state.beatPhase * Math.PI * 2) * 0.5 + 0.5;
+  ctx.fillStyle = inSweetSpot ? 'rgba(47, 133, 90, 0.75)' : `rgba(155, 116, 51, ${0.25 + pulse * 0.5})`;
   ctx.beginPath();
-  ctx.arc(x, y, 8 + pulse * 11, 0, Math.PI * 2);
+  ctx.arc(x, y, 8 + pulse * 10, 0, Math.PI * 2);
   ctx.fill();
+
+  // Streak & feedback readout
+  if (state.rhythmStreak > 1) {
+    ctx.fillStyle = '#2f855a';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`STREAK x${state.rhythmStreak}`, x + 36, y + 4);
+  }
 
   ctx.fillStyle = '#4a3312';
   ctx.font = 'italic 12px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SPACE: Rhythm Beat  |  1-5: Select Tower  |  W/S or Up/Down: Rotor Speed', x, y + 34);
+  ctx.fillText('SPACE or Rotate on Beat  |  1-5 / Arrows / Mouse: Control Rotors', x, y + 36);
 }
 
 function drawScene() {
@@ -343,22 +365,26 @@ function drawScene() {
   drawRhythmPulse();
 }
 
-function triggerRhythmBeat() {
+function triggerRhythmBeat(fromRotation = false) {
   if (!state.running) return;
   const distFromBeat = Math.min(state.beatPhase, 1 - state.beatPhase);
   if (distFromBeat < 0.16) {
-    state.rhythmFeedback = 'PERFECT';
-    state.score += 25;
+    state.rhythmStreak += 1;
+    const bonus = 25 + Math.min(50, state.rhythmStreak * 5);
+    state.rhythmFeedback = `PERFECT +${bonus}`;
+    state.score += bonus;
     state.pressure = Math.max(0, state.pressure - 6);
   } else if (distFromBeat < 0.28) {
-    state.rhythmFeedback = 'GOOD';
+    state.rhythmStreak += 1;
+    state.rhythmFeedback = 'GOOD +10';
     state.score += 10;
     state.pressure = Math.max(0, state.pressure - 2);
-  } else {
+  } else if (!fromRotation) {
+    state.rhythmStreak = 0;
     state.rhythmFeedback = 'OFF-BEAT';
     state.pressure = Math.min(100, state.pressure + 4);
   }
-  state.rhythmFeedbackTimer = 0.6;
+  state.rhythmFeedbackTimer = 0.65;
   updateHud();
 }
 
@@ -448,9 +474,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'ArrowRight' || e.code === 'KeyD') {
     state.selectedTower = (state.selectedTower + 1) % towers.length;
   }
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+    triggerRhythmBeat(true);
+  }
   if (e.code === 'Space') {
     e.preventDefault();
-    triggerRhythmBeat();
+    triggerRhythmBeat(false);
   }
 });
 
