@@ -25,6 +25,11 @@ server.listen(0, '127.0.0.1', async () => {
     const jsRes = await fetchUrl(port, '/game.js');
     assert.strictEqual(jsRes.statusCode, 200);
     assert.ok(jsRes.body.includes('drawBrassRotor'), 'game.js should include brass rotor rendering');
+    assert.ok(jsRes.body.includes('drawCentralPressureGauge'), 'game.js should include central pressure gauge');
+    assert.ok(jsRes.body.includes('drawInkSpills'), 'game.js should include ink spill obstacles');
+    assert.ok(jsRes.body.includes('triggerRhythmBeat'), 'game.js should include rhythm beat controls');
+    assert.ok(jsRes.body.includes('AudioEngine'), 'game.js should include Web Audio sound engine');
+    assert.ok(jsRes.body.includes('g0861CalligraphyProgress'), 'game.js should include localStorage progress saving');
 
     const notFoundRes = await fetchUrl(port, '/nonexistent.txt');
     assert.strictEqual(notFoundRes.statusCode, 404);
