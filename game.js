@@ -28,20 +28,22 @@ const state = {
   balance: 100,
   pressure: 24,
   time: 0,
-  selectedTower: 1,
+  scrollX: 0,
+  selectedTower: 2,
   beatPhase: 0,
   beatBpm: 96,
   rhythmFeedback: 'READY',
   rhythmFeedbackTimer: 0,
   inkLineY: 420,
   inkLineDir: 1,
-  inkDrops: [],
 };
 
 const towers = [
-  { x: 180, y: 270, angle: 0, speed: 2.0, label: 'West Tower' },
-  { x: 450, y: 230, angle: 0.8, speed: 2.0, label: 'Central Spire' },
-  { x: 720, y: 270, angle: 1.6, speed: 2.0, label: 'East Tower' },
+  { x: 110, y: 280, angle: 0.0, speed: 1.8, label: 'West Spire' },
+  { x: 280, y: 250, angle: 0.6, speed: 2.0, label: 'Gale Belfry' },
+  { x: 450, y: 225, angle: 1.2, speed: 2.2, label: 'Central Spire' },
+  { x: 620, y: 250, angle: 1.8, speed: 1.9, label: 'Quill Tower' },
+  { x: 790, y: 280, angle: 2.4, speed: 1.7, label: 'East Observatory' },
 ];
 
 let lastTime = 0;
@@ -51,17 +53,18 @@ function resetGame() {
   state.balance = 100;
   state.pressure = 24;
   state.time = 0;
-  state.selectedTower = 1;
+  state.selectedTower = 2;
   state.beatPhase = 0;
   state.rhythmFeedback = 'ACTIVE';
   state.rhythmFeedbackTimer = 0;
   state.inkLineY = 430;
   state.inkLineDir = -1;
-  state.inkDrops = [];
 
   towers[0].speed = 1.8;
-  towers[1].speed = 2.2;
-  towers[2].speed = 1.6;
+  towers[1].speed = 2.0;
+  towers[2].speed = 2.2;
+  towers[3].speed = 1.9;
+  towers[4].speed = 1.7;
   updateHud();
 }
 
@@ -86,6 +89,7 @@ function drawParchment() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // Horizontal calligraphy ruling lines
   ctx.strokeStyle = 'rgba(120, 88, 45, 0.14)';
   ctx.lineWidth = 1;
   for (let y = 70; y < canvas.height; y += 44) {
@@ -93,6 +97,23 @@ function drawParchment() {
     ctx.moveTo(36, y);
     ctx.lineTo(canvas.width - 36, y);
     ctx.stroke();
+  }
+
+  // Scrolling vertical studio grid & antique ink flourishes
+  const spacing = 120;
+  const offset = state.scrollX % spacing;
+  ctx.strokeStyle = 'rgba(120, 88, 45, 0.10)';
+  for (let x = -offset; x < canvas.width + spacing; x += spacing) {
+    ctx.beginPath();
+    ctx.moveTo(x, 52);
+    ctx.lineTo(x, canvas.height - 46);
+    ctx.stroke();
+
+    // Subtle antique compass-rose / calligraphy flourish
+    ctx.fillStyle = 'rgba(107, 79, 36, 0.12)';
+    ctx.font = 'italic 18px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('❖', x, 150);
   }
 }
 
@@ -224,7 +245,7 @@ function drawRhythmPulse() {
   ctx.fillStyle = '#4a3312';
   ctx.font = 'italic 12px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SPACE: Rhythm Beat  |  1-3: Select Tower  |  W/S or Up/Down: Rotor Speed', x, y + 34);
+  ctx.fillText('SPACE: Rhythm Beat  |  1-5: Select Tower  |  W/S or Up/Down: Rotor Speed', x, y + 34);
 }
 
 function drawScene() {
@@ -263,6 +284,7 @@ function triggerRhythmBeat() {
 
 function update(dt) {
   state.time += dt;
+  state.scrollX += 28 * dt;
   state.beatPhase = (state.beatPhase + (state.beatBpm / 60) * dt) % 1;
 
   if (state.rhythmFeedbackTimer > 0) {
@@ -337,6 +359,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit1') state.selectedTower = 0;
   if (e.code === 'Digit2') state.selectedTower = 1;
   if (e.code === 'Digit3') state.selectedTower = 2;
+  if (e.code === 'Digit4') state.selectedTower = 3;
+  if (e.code === 'Digit5') state.selectedTower = 4;
   if (e.code === 'Space') {
     e.preventDefault();
     triggerRhythmBeat();
