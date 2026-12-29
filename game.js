@@ -242,32 +242,54 @@ function drawBrassRotor(tower, index) {
 function drawCentralPressureGauge() {
   const x = canvas.width / 2;
   const y = 96;
-  const w = 300;
-  const h = 16;
+  const w = 320;
+  const h = 18;
+  const isCritical = state.pressure >= 80;
+  const isCaution = state.pressure >= 65 && state.pressure < 80;
 
-  ctx.fillStyle = '#efe0be';
-  ctx.fillRect(x - w / 2, y, w, h);
-  ctx.strokeStyle = '#6b4f24';
-  ctx.lineWidth = 2;
+  // Safe / Caution / Danger background zones
+  ctx.fillStyle = 'rgba(22, 163, 74, 0.16)';
+  ctx.fillRect(x - w / 2, y, w * 0.65, h);
+  ctx.fillStyle = 'rgba(217, 119, 6, 0.18)';
+  ctx.fillRect(x - w / 2 + w * 0.65, y, w * 0.15, h);
+  ctx.fillStyle = 'rgba(220, 38, 38, 0.20)';
+  ctx.fillRect(x - w / 2 + w * 0.8, y, w * 0.2, h);
+
+  ctx.strokeStyle = isCritical ? '#dc2626' : '#6b4f24';
+  ctx.lineWidth = isCritical ? 2.5 : 2;
   ctx.strokeRect(x - w / 2, y, w, h);
 
   const ratio = Math.max(0, Math.min(1, state.pressure / 100));
-  ctx.fillStyle = state.pressure >= 80 ? '#b91c1c' : '#9b7433';
+  ctx.fillStyle = isCritical ? '#b91c1c' : isCaution ? '#d97706' : '#2f855a';
   ctx.fillRect(x - w / 2 + 2, y + 2, (w - 4) * ratio, h - 4);
 
-  // Redline marker at 80%
+  // Safe limit (65%) & Redline (80%) markers
+  const safeX = x - w / 2 + w * 0.65;
+  ctx.strokeStyle = '#2f855a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(safeX, y - 3);
+  ctx.lineTo(safeX, y + h + 3);
+  ctx.stroke();
+
   const redX = x - w / 2 + w * 0.8;
   ctx.strokeStyle = '#dc2626';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(redX, y - 5);
-  ctx.lineTo(redX, y + h + 5);
+  ctx.moveTo(redX, y - 6);
+  ctx.lineTo(redX, y + h + 6);
   ctx.stroke();
 
   ctx.fillStyle = '#4a3312';
   ctx.font = 'italic 13px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('Central Pressure (Keep Below Redline)', x, y - 10);
+  ctx.fillText(`Central Pressure: ${Math.round(state.pressure)}%  (Safe < 65% | Redline 80%)`, x, y - 10);
+
+  if (isCritical && Math.floor(state.time * 6) % 2 === 0) {
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.fillText('⚠ CRITICAL: PRESSURE ABOVE REDLINE!', x, y + h + 18);
+  }
 }
 
 function drawMovingInkRedline() {
