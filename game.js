@@ -127,37 +127,71 @@ function drawBrassRotor(tower, index) {
   ctx.lineWidth = 2;
   ctx.strokeRect(tower.x - 10, tower.y, 20, 145);
 
-  // Brass hub & rotating cups
+  // Brass protractor / angle indicator ring
   ctx.save();
   ctx.translate(tower.x, tower.y);
-  ctx.rotate(tower.angle);
 
+  ctx.strokeStyle = isSelected ? 'rgba(43, 108, 176, 0.7)' : 'rgba(107, 79, 36, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 52, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (let deg = 0; deg < 360; deg += 30) {
+    const rad = (deg * Math.PI) / 180;
+    const inner = deg % 90 === 0 ? 45 : 48;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(rad) * inner, Math.sin(rad) * inner);
+    ctx.lineTo(Math.cos(rad) * 52, Math.sin(rad) * 52);
+    ctx.stroke();
+  }
+
+  // Rotating cup rotators
+  ctx.rotate(tower.angle);
   ctx.strokeStyle = '#8c6b32';
   ctx.lineWidth = 4;
   for (let i = 0; i < 3; i++) {
     const a = (Math.PI * 2 * i) / 3;
-    const cx = Math.cos(a) * 42;
-    const cy = Math.sin(a) * 42;
+    const cx = Math.cos(a) * 40;
+    const cy = Math.sin(a) * 40;
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(cx, cy);
     ctx.stroke();
 
-    ctx.fillStyle = isSelected ? '#dfb45b' : '#c89e4c';
+    const cupGrad = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, 10);
+    cupGrad.addColorStop(0, '#f3d98b');
+    cupGrad.addColorStop(1, isSelected ? '#b8872d' : '#8c6320');
+    ctx.fillStyle = cupGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, 10, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#5c4118';
+    ctx.strokeStyle = '#4a3312';
     ctx.lineWidth = 2;
     ctx.stroke();
   }
 
+  // Angle pointer needle
+  ctx.strokeStyle = '#b91c1c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(50, 0);
+  ctx.stroke();
+
   ctx.fillStyle = '#b08435';
   ctx.beginPath();
-  ctx.arc(0, 0, 10, 0, Math.PI * 2);
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+
+  // Visible angle readout
+  const angleDeg = Math.round((((tower.angle * 180) / Math.PI) % 360 + 360) % 360);
+  ctx.fillStyle = '#4a3312';
+  ctx.font = 'bold 12px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${angleDeg}°`, tower.x, tower.y - 58);
 
   // Wind-speed gauge bar under tower
   const gaugeW = 90;
