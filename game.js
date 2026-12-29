@@ -41,6 +41,7 @@ const state = {
   inkLineDir: 1,
   inkSpills: [],
   inkSpillTimer: 0,
+  hitFlashTimer: 0,
 };
 
 const towers = [
@@ -67,6 +68,7 @@ function resetGame() {
   state.inkLineDir = -1;
   state.inkSpills = [];
   state.inkSpillTimer = 0;
+  state.hitFlashTimer = 0;
 
   towers[0].pitch = 38;
   towers[1].pitch = 45;
@@ -138,9 +140,17 @@ function drawBrassRotor(tower, index) {
   ctx.lineWidth = 2;
   ctx.strokeRect(tower.x - 10, tower.y, 20, 145);
 
-  // Brass protractor / angle indicator ring
+  // Brass hub & rotating cups
   ctx.save();
   ctx.translate(tower.x, tower.y);
+
+  if (isSelected && state.hitFlashTimer > 0) {
+    ctx.strokeStyle = 'rgba(220, 38, 38, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 58, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.strokeStyle = isSelected ? 'rgba(43, 108, 176, 0.7)' : 'rgba(107, 79, 36, 0.45)';
   ctx.lineWidth = 1.5;
@@ -460,6 +470,10 @@ function update(dt) {
     state.inkLineDir = -1;
   }
 
+  if (state.hitFlashTimer > 0) {
+    state.hitFlashTimer -= dt;
+  }
+
   // Periodic animated ink spills on the scrolling parchment route
   state.inkSpillTimer += dt;
   if (state.inkSpillTimer >= 4.2 && state.inkSpills.length < 4) {
@@ -469,6 +483,7 @@ function update(dt) {
       y: 230 + Math.random() * 140,
       radius: 22 + Math.random() * 14,
       seed: Math.random() * 6.28,
+      hitCooldown: 0,
     });
   }
 
@@ -476,8 +491,19 @@ function update(dt) {
   for (let i = state.inkSpills.length - 1; i >= 0; i--) {
     const spill = state.inkSpills[i];
     spill.x -= 28 * dt;
-    if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 38) {
+    if (spill.hitCooldown > 0) spill.hitCooldown -= dt;
+
+    if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 42) {
       inkBlocked = true;
+      if (spill.hitCooldown <= 0) {
+        spill.hitCooldown = 1.4;
+        state.rhythmStreak = 0;
+        state.score = Math.max(0, state.score - 15);
+        state.pressure = Math.min(100, state.pressure + 10);
+        state.rhythmFeedback = 'INK HIT!';
+        state.rhythmFeedbackTimer = 0.75;
+        state.hitFlashTimer = 0.35;
+      }
     }
     if (spill.x < -60) {
       state.inkSpills.splice(i, 1);
