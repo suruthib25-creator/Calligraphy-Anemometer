@@ -41,11 +41,11 @@ const state = {
 };
 
 const towers = [
-  { x: 110, y: 280, angle: 0.0, speed: 1.8, label: 'West Spire' },
-  { x: 280, y: 250, angle: 0.6, speed: 2.0, label: 'Gale Belfry' },
-  { x: 450, y: 225, angle: 1.2, speed: 2.2, label: 'Central Spire' },
-  { x: 620, y: 250, angle: 1.8, speed: 1.9, label: 'Quill Tower' },
-  { x: 790, y: 280, angle: 2.4, speed: 1.7, label: 'East Observatory' },
+  { x: 110, y: 280, angle: 0.0, pitch: 40, speed: 1.8, label: 'West Spire' },
+  { x: 280, y: 250, angle: 0.6, pitch: 45, speed: 2.0, label: 'Gale Belfry' },
+  { x: 450, y: 225, angle: 1.2, pitch: 52, speed: 2.2, label: 'Central Spire' },
+  { x: 620, y: 250, angle: 1.8, pitch: 42, speed: 1.9, label: 'Quill Tower' },
+  { x: 790, y: 280, angle: 2.4, pitch: 38, speed: 1.7, label: 'East Observatory' },
 ];
 
 let lastTime = 0;
@@ -62,11 +62,14 @@ function resetGame() {
   state.inkLineY = 430;
   state.inkLineDir = -1;
 
-  towers[0].speed = 1.8;
-  towers[1].speed = 2.0;
-  towers[2].speed = 2.2;
-  towers[3].speed = 1.9;
-  towers[4].speed = 1.7;
+  towers[0].pitch = 38;
+  towers[1].pitch = 45;
+  towers[2].pitch = 54;
+  towers[3].pitch = 42;
+  towers[4].pitch = 34;
+  towers.forEach((t) => {
+    t.speed = 0.6 + (t.pitch / 90) * 3.9;
+  });
   updateHud();
 }
 
@@ -349,20 +352,21 @@ function update(dt) {
     }
   }
 
-  // Adjust selected tower speed
+  // Adjust selected tower rotor pitch angle (0° - 90°) to equalize wind speeds
   const activeTower = towers[state.selectedTower];
   if (keys.ArrowUp || keys.KeyW) {
-    activeTower.speed = Math.min(4.5, activeTower.speed + 1.8 * dt);
+    activeTower.pitch = Math.min(90, activeTower.pitch + 38 * dt);
   }
   if (keys.ArrowDown || keys.KeyS) {
-    activeTower.speed = Math.max(0.5, activeTower.speed - 1.8 * dt);
+    activeTower.pitch = Math.max(0, activeTower.pitch - 38 * dt);
   }
 
-  // Natural wind drift
-  towers[0].speed = Math.max(0.5, Math.min(4.5, towers[0].speed + Math.sin(state.time * 0.7) * 0.25 * dt));
-  towers[2].speed = Math.max(0.5, Math.min(4.5, towers[2].speed + Math.cos(state.time * 0.6) * 0.25 * dt));
+  // Natural wind drift on outer towers
+  towers[0].pitch = Math.max(0, Math.min(90, towers[0].pitch + Math.sin(state.time * 0.7) * 5 * dt));
+  towers[4].pitch = Math.max(0, Math.min(90, towers[4].pitch + Math.cos(state.time * 0.6) * 5 * dt));
 
   for (const tower of towers) {
+    tower.speed = 0.6 + (tower.pitch / 90) * 3.9;
     tower.angle += tower.speed * dt;
   }
 
@@ -455,7 +459,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dy = lastPointerY - e.clientY;
   lastPointerY = e.clientY;
   const activeTower = towers[state.selectedTower];
-  activeTower.speed = Math.max(0.5, Math.min(4.5, activeTower.speed + dy * 0.015));
+  activeTower.pitch = Math.max(0, Math.min(90, activeTower.pitch + dy * 0.35));
 });
 
 window.addEventListener('pointerup', () => {
@@ -466,7 +470,7 @@ canvas.addEventListener('wheel', (e) => {
   if (!state.running) return;
   e.preventDefault();
   const activeTower = towers[state.selectedTower];
-  activeTower.speed = Math.max(0.5, Math.min(4.5, activeTower.speed - Math.sign(e.deltaY) * 0.2));
+  activeTower.pitch = Math.max(0, Math.min(90, activeTower.pitch - Math.sign(e.deltaY) * 4));
 }, { passive: false });
 
 startBtn.addEventListener('click', () => {
