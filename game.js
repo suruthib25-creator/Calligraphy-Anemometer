@@ -5,12 +5,15 @@ const scoreEl = document.getElementById('score');
 const balanceEl = document.getElementById('balance');
 const pressureEl = document.getElementById('pressure');
 const rhythmEl = document.getElementById('rhythm');
+const timerEl = document.getElementById('timer');
 
 const startScreen = document.getElementById('start-screen');
 const instructionsScreen = document.getElementById('instructions-screen');
 const exitScreen = document.getElementById('exit-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
+const winScreen = document.getElementById('win-screen');
 const finalScoreEl = document.getElementById('final-score');
+const winScoreEl = document.getElementById('win-score');
 
 const startBtn = document.getElementById('start-btn');
 const instructionsBtn = document.getElementById('instructions-btn');
@@ -19,6 +22,8 @@ const backToMenuBtn = document.getElementById('back-to-menu-btn');
 const reopenMenuBtn = document.getElementById('reopen-menu-btn');
 const restartBtn = document.getElementById('restart-btn');
 const gameoverMenuBtn = document.getElementById('gameover-menu-btn');
+const winRestartBtn = document.getElementById('win-restart-btn');
+const winMenuBtn = document.getElementById('win-menu-btn');
 
 const keys = {};
 let isDraggingRotor = false;
@@ -43,6 +48,7 @@ const state = {
   inkSpillTimer: 0,
   hitFlashTimer: 0,
   equilibriumTimer: 0,
+  timeLeft: 60,
 };
 
 const towers = [
@@ -71,6 +77,7 @@ function resetGame() {
   state.inkSpillTimer = 0;
   state.hitFlashTimer = 0;
   state.equilibriumTimer = 0;
+  state.timeLeft = 60;
 
   towers[0].pitch = 38;
   towers[1].pitch = 45;
@@ -88,6 +95,7 @@ function updateHud() {
   balanceEl.textContent = `${Math.round(state.balance)}%`;
   pressureEl.textContent = `${Math.round(state.pressure)}%`;
   rhythmEl.textContent = state.rhythmFeedback;
+  timerEl.textContent = `${Math.ceil(state.timeLeft)}s`;
 }
 
 function drawParchment() {
@@ -540,6 +548,13 @@ function update(dt) {
     state.running = false;
     finalScoreEl.textContent = Math.floor(state.score);
     gameOverScreen.classList.remove('hidden');
+  } else {
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    if (state.timeLeft <= 0) {
+      state.running = false;
+      winScoreEl.textContent = Math.floor(state.score);
+      winScreen.classList.remove('hidden');
+    }
   }
 
   updateHud();
@@ -626,6 +641,7 @@ startBtn.addEventListener('click', () => {
   instructionsScreen.classList.add('hidden');
   exitScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
+  winScreen.classList.add('hidden');
 });
 
 instructionsBtn.addEventListener('click', () => {
@@ -659,6 +675,18 @@ restartBtn.addEventListener('click', () => {
 
 gameoverMenuBtn.addEventListener('click', () => {
   gameOverScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  rhythmEl.textContent = 'READY';
+});
+
+winRestartBtn.addEventListener('click', () => {
+  resetGame();
+  state.running = true;
+  winScreen.classList.add('hidden');
+});
+
+winMenuBtn.addEventListener('click', () => {
+  winScreen.classList.add('hidden');
   startScreen.classList.remove('hidden');
   rhythmEl.textContent = 'READY';
 });

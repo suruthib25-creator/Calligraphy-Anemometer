@@ -25,6 +25,10 @@
         <span class="label">RHYTHM</span>
         <span id="rhythm" class="value">READY</span>
       </div>
+      <div class="hud-item">
+        <span class="label">TIME</span>
+        <span id="timer" class="value">60s</span>
+      </div>
     </header>
 
     <div class="canvas-wrapper">
@@ -73,6 +77,18 @@
           <div class="menu-buttons">
             <button id="restart-btn" class="btn btn-primary">PLAY AGAIN</button>
             <button id="gameover-menu-btn" class="btn btn-secondary">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="win-screen" class="overlay hidden">
+        <div class="parchment-card">
+          <div class="ornament">✦ OBSERVATION COMPLETE ✦</div>
+          <p class="subtitle">Victory — Pressure Contained</p>
+          <p>Final Score: <strong id="win-score">0</strong></p>
+          <div class="menu-buttons">
+            <button id="win-restart-btn" class="btn btn-primary">PLAY AGAIN</button>
+            <button id="win-menu-btn" class="btn btn-secondary">MAIN MENU</button>
           </div>
         </div>
       </div>
