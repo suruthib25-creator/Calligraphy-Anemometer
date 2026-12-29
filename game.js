@@ -64,6 +64,32 @@ const allTowers = [
 ];
 
 let towers = [...allTowers];
+let progress = {
+  level2Unlocked: false,
+  bestScore: 0,
+  completedLevels: [],
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem('g0861CalligraphyProgress') || 'null');
+  if (saved) progress = { ...progress, ...saved };
+} catch (_) {}
+
+function saveProgress() {
+  try {
+    localStorage.setItem('g0861CalligraphyProgress', JSON.stringify(progress));
+  } catch (_) {}
+}
+
+function updateMenuLocks() {
+  if (progress.level2Unlocked) {
+    hardBtn.disabled = false;
+    hardBtn.textContent = 'LEVEL 2 (HARD)';
+  } else {
+    hardBtn.disabled = true;
+    hardBtn.textContent = 'LEVEL 2 (LOCKED)';
+  }
+}
 
 let lastTime = 0;
 
@@ -100,7 +126,8 @@ function resetGame(mode = state.levelMode) {
   towers.forEach((t) => {
     t.speed = 0.6 + (t.pitch / 90) * 3.9;
   });
-  updateHud();
+  updateMenuLocks();
+updateHud();
 }
 
 function updateHud() {
@@ -449,7 +476,8 @@ function triggerRhythmBeat(fromRotation = false) {
     state.pressure = Math.min(100, state.pressure + 4);
   }
   state.rhythmFeedbackTimer = 0.65;
-  updateHud();
+  updateMenuLocks();
+updateHud();
 }
 
 function update(dt) {
@@ -582,12 +610,24 @@ function update(dt) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     if (state.timeLeft <= 0) {
       state.running = false;
-      winScoreEl.textContent = Math.floor(state.score);
+      const reward = state.levelMode === 'hard' ? 300 : state.levelMode === 'standard' ? 150 : 75;
+      state.score += reward;
+      if (!progress.completedLevels.includes(state.levelMode)) {
+        progress.completedLevels.push(state.levelMode);
+      }
+      if (state.levelMode === 'standard' || state.levelMode === 'tutorial') {
+        progress.level2Unlocked = true;
+      }
+      progress.bestScore = Math.max(progress.bestScore, Math.floor(state.score));
+      saveProgress();
+      updateMenuLocks();
+      winScoreEl.textContent = `${Math.floor(state.score)} (+${reward} Completion Reward!)`;
       winScreen.classList.remove('hidden');
     }
   }
 
-  updateHud();
+  updateMenuLocks();
+updateHud();
 }
 
 function loop(timestamp) {
@@ -741,6 +781,7 @@ winMenuBtn.addEventListener('click', () => {
   rhythmEl.textContent = 'READY';
 });
 
+updateMenuLocks();
 updateHud();
 lastTime = performance.now();
 requestAnimationFrame(loop);
