@@ -42,6 +42,7 @@ const state = {
   inkSpills: [],
   inkSpillTimer: 0,
   hitFlashTimer: 0,
+  equilibriumTimer: 0,
 };
 
 const towers = [
@@ -69,6 +70,7 @@ function resetGame() {
   state.inkSpills = [];
   state.inkSpillTimer = 0;
   state.hitFlashTimer = 0;
+  state.equilibriumTimer = 0;
 
   towers[0].pitch = 38;
   towers[1].pitch = 45;
@@ -484,6 +486,7 @@ function update(dt) {
       radius: 22 + Math.random() * 14,
       seed: Math.random() * 6.28,
       hitCooldown: 0,
+      wasHit: false,
     });
   }
 
@@ -495,6 +498,7 @@ function update(dt) {
 
     if (Math.hypot(spill.x - activeTower.x, spill.y - activeTower.y) < spill.radius + 42) {
       inkBlocked = true;
+      spill.wasHit = true;
       if (spill.hitCooldown <= 0) {
         spill.hitCooldown = 1.4;
         state.rhythmStreak = 0;
@@ -506,6 +510,9 @@ function update(dt) {
       }
     }
     if (spill.x < -60) {
+      if (!spill.wasHit) {
+        state.score += 20;
+      }
       state.inkSpills.splice(i, 1);
     }
   }
@@ -517,7 +524,17 @@ function update(dt) {
   const relief = state.balance > 82 ? -2.2 : 0;
   state.pressure = Math.max(0, Math.min(100, state.pressure + (imbalancePenalty + inkProximity + spillPenalty + relief) * dt));
 
-  state.score += (state.balance / 25) * dt;
+  // Scoring: gauge equalization + equilibrium bonus
+  state.score += (state.balance / 20) * dt;
+  if (state.balance >= 90) {
+    state.equilibriumTimer += dt;
+    if (state.equilibriumTimer >= 2.0) {
+      state.equilibriumTimer = 0;
+      state.score += 15;
+    }
+  } else {
+    state.equilibriumTimer = 0;
+  }
 
   if (state.pressure >= 100) {
     state.running = false;
