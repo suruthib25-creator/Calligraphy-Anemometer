@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0861: Calligraphy Anemometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-container">
+    <header class="hud">
+      <div class="hud-item">
+        <span class="label">SCORE</span>
+        <span id="score" class="value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">BALANCE</span>
+        <span id="balance" class="value">100%</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">PRESSURE</span>
+        <span id="pressure" class="value">24%</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">RHYTHM</span>
+        <span id="rhythm" class="value">READY</span>
+      </div>
+    </header>
+
+    <div class="canvas-wrapper">
+      <canvas id="game-canvas" width="900" height="560"></canvas>
+
+      <div id="start-screen" class="overlay">
+        <h1>Calligraphy Anemometer</h1>
+        <p class="subtitle">G0861 — Antique Brass Wind &amp; Ink Observatory</p>
+        <p>Rotate the brass cup rotors on each tower to equalize wind-speed gauges, keep central pressure below the redline, and avoid the moving ink redline.</p>
+        <button id="start-btn" class="btn">BEGIN OBSERVATION</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

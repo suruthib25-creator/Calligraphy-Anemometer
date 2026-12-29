@@ -1,0 +1,12 @@
+{
+  "name": "g0861-calligraphy-anemometer",
+  "version": "1.0.0",
+  "description": "G0861: Calligraphy Anemometer — 2D HTML5 Canvas rhythm & wind-balancing game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "keywords": ["game", "html5", "canvas", "calligraphy", "anemometer"],
+  "license": "MIT"
+}
